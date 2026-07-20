@@ -5,6 +5,7 @@ const messages: Record<WorkspaceErrorCode, string> = {
   SERVER_NOT_CONFIGURED: 'AI 回复服务尚未配置，请联系管理员。',
   RATE_LIMITED: '当前请求较多，请稍后再试。',
   UPSTREAM_ERROR: 'AI 回复暂时不可用，请稍后重试。',
+  MODEL_RESPONSE_INVALID: 'AI 已返回内容，但回复格式暂不兼容，请重试。',
   NETWORK_ERROR: '网络连接中断，请检查网络后重试。',
 }
 

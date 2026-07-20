@@ -5,6 +5,7 @@ export type ApiErrorCode =
   | 'SERVER_NOT_CONFIGURED'
   | 'RATE_LIMITED'
   | 'UPSTREAM_ERROR'
+  | 'MODEL_RESPONSE_INVALID'
 
 export type VercelRequest = IncomingMessage & { body?: unknown }
 

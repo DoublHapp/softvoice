@@ -5,6 +5,7 @@ const messages: Record<WorkspaceErrorCode, string> = {
   SERVER_NOT_CONFIGURED: '语音服务尚未配置，请联系管理员。',
   RATE_LIMITED: '语音请求较多，请稍后再试。',
   UPSTREAM_ERROR: '语音生成暂时失败，请稍后重试。',
+  MODEL_RESPONSE_INVALID: '语音生成暂时失败，请稍后重试。',
   NETWORK_ERROR: '网络连接中断，请检查网络后重试。',
 }
 

@@ -38,7 +38,9 @@ MINIMAX_TTS_MODEL=speech-2.8-turbo
 MINIMAX_VOICE_ID=female-chengshu
 ```
 
-OpenAI 兼容配置用于生成候选回复，MiniMax 配置用于生成 MP3。所有密钥只在服务端使用，不会发送到浏览器。Vite 本地开发服务器只负责前端；完整联调 `/api/candidates` 和 `/api/tts` 时使用 `vercel dev` 或 Vercel 预览环境。
+OpenAI 兼容配置用于生成候选回复，模型需返回 Chat Completions 兼容信封。候选内容优先使用包含 `candidates` 的严格 JSON；服务端也有限兼容完整 Markdown JSON 代码块、说明文字包裹的平衡 JSON，以及恰好三条的固定语气标签或连续 `1/2/3` 编号文本。所有格式都继续执行三条、非空、单条不超过 500 字和内容去重校验，不会从任意散文中猜测候选。
+
+MiniMax 配置用于生成 MP3。所有密钥只在服务端使用，不会发送到浏览器。Vite 本地开发服务器只负责前端；完整联调 `/api/candidates` 和 `/api/tts` 时使用 `vercel dev` 或 Vercel 预览环境。
 
 ## Demo 边界
 
@@ -90,5 +92,7 @@ git push
 
 - `SERVER_NOT_CONFIGURED`：检查候选回复和 MiniMax TTS 的 Vercel 环境变量是否完整，并在修改后重新部署。
 - `RATE_LIMITED`：等待后重试，并检查供应商额度或平台限流策略。
+- `MODEL_RESPONSE_INVALID`：模型已经响应，但内容不符合有限候选格式；可先重试，再按请求时间检查 Vercel Runtime Logs 和模型输出配置，排查时不要记录完整上游响应或顾客内容。
+- `UPSTREAM_ERROR`：检查上游认证、模型名称、兼容网关状态和 Vercel Function 日志。
 - 无法录音：检查浏览器兼容性、HTTPS、系统麦克风权限和站点权限。
 - MP3 生成失败：检查 MiniMax Key、账户余额、模型/音色权限和 Vercel Function 日志。

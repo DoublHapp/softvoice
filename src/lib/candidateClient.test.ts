@@ -26,4 +26,21 @@ describe('requestReplyCandidates', () => {
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ candidates: [] }))
     await expect(requestReplyCandidates([])).rejects.toBeInstanceOf(CandidateClientError)
   })
+
+  it('将模型格式错误映射为安全提示并保留未知错误回退', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({
+      error: { code: 'MODEL_RESPONSE_INVALID', message: '不应透传的服务端消息' },
+    }, { status: 502 }))
+
+    await expect(requestReplyCandidates([])).rejects.toMatchObject({
+      code: 'MODEL_RESPONSE_INVALID',
+      message: 'AI 已返回内容，但回复格式暂不兼容，请重试。',
+    })
+
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: { code: 'UNKNOWN_ERROR' } }, { status: 502 }))
+    await expect(requestReplyCandidates([])).rejects.toMatchObject({
+      code: 'UPSTREAM_ERROR',
+      message: 'AI 回复暂时不可用，请稍后重试。',
+    })
+  })
 })

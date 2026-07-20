@@ -27,6 +27,7 @@ export type WorkspaceErrorCode =
   | 'SERVER_NOT_CONFIGURED'
   | 'RATE_LIMITED'
   | 'UPSTREAM_ERROR'
+  | 'MODEL_RESPONSE_INVALID'
   | 'NETWORK_ERROR'
 
 export interface WorkspaceError {

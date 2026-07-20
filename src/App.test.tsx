@@ -75,6 +75,22 @@ describe('App', () => {
     expect(screen.getAllByText('编辑后的安全回复').some((element) => element.tagName === 'SPAN')).toBe(true)
   })
 
+  it('显示模型格式专用提示并在重新生成成功后清除错误', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(Response.json({ error: { code: 'MODEL_RESPONSE_INVALID' } }, { status: 502 }))
+      .mockResolvedValueOnce(Response.json({ candidates }))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /选择顾客消息：.*降压药快吃完了/ }))
+    fireEvent.click(screen.getByRole('button', { name: '生成 3 条回复' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('AI 已返回内容，但回复格式暂不兼容，请重试。')
+    expect(screen.queryByDisplayValue(candidates[0].content)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '生成 3 条回复' }))
+    expect(await screen.findByDisplayValue(candidates[0].content)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('生成语音后显示播放器和下载入口', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: /选择顾客消息：.*降压药快吃完了/ }))
