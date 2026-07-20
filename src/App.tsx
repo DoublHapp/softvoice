@@ -1,100 +1,68 @@
-import { useEffect, useRef, useState } from 'react'
-import { Composer } from './components/Composer'
-import { EmptyState } from './components/EmptyState'
-import { Header } from './components/Header'
-import { MessageList } from './components/MessageList'
-import { useChat } from './hooks/useChat'
-import { useSpeechRecognition } from './hooks/useSpeechRecognition'
-import { useSpeechSynthesis } from './hooks/useSpeechSynthesis'
-import type { ChatMessage } from './types/chat'
+import { useState } from 'react'
+import { ConversationPanel } from './components/ConversationPanel'
+import { ReplySidebar } from './components/ReplySidebar'
+import { WorkspaceHeader } from './components/WorkspaceHeader'
+import { createDemoConversation } from './data/demoConversation'
+import { useReplyCandidates } from './hooks/useReplyCandidates'
+import { useVoiceMessage } from './hooks/useVoiceMessage'
+import type { ConversationMessage } from './types/workspace'
 
 export default function App() {
-  const [draft, setDraft] = useState('')
-  const [copiedId, setCopiedId] = useState<string | null>(null)
-  const messagesRef = useRef<HTMLDivElement>(null)
-  const speech = useSpeechSynthesis()
-  const chat = useChat({
-    onAssistantChunk: speech.push,
-    onAssistantComplete: speech.flush,
-    onStop: speech.stop,
-  })
-  const recognition = useSpeechRecognition((text) => {
-    setDraft((current) => current.trim() ? `${current.trimEnd()} ${text}` : text)
-  })
+  const [messages, setMessages] = useState(createDemoConversation)
+  const [activeVoiceId, setActiveVoiceId] = useState<string | null>(null)
+  const [recorderKey, setRecorderKey] = useState(0)
+  const replies = useReplyCandidates(messages)
+  const voice = useVoiceMessage()
+  const selectedMessage = messages.find((message) => message.id === replies.selectedMessageId)
 
-  useEffect(() => {
-    const container = messagesRef.current
-    if (container) container.scrollTo({
-      top: container.scrollHeight,
-      behavior: chat.isGenerating ? 'auto' : 'smooth',
-    })
-  }, [chat.isGenerating, chat.messages])
-
-  const handleSend = async () => {
-    const value = draft
-    const accepted = await chat.send(value)
-    if (accepted) setDraft('')
+  const appendMessage = (message: Omit<ConversationMessage, 'id' | 'createdAt'>) => {
+    setMessages((current) => [...current, {
+      ...message,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      createdAt: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }),
+    }])
   }
 
-  const handleNewChat = () => {
-    if (chat.messages.length > 0 && !window.confirm('要开始一段新对话吗？当前内容会被清空。')) return
-    recognition.stopListening()
-    chat.reset()
-    setDraft('')
+  const sendVoice = async (content: string, candidateId: string) => {
+    setActiveVoiceId(candidateId)
+    const resource = await voice.generate(content)
+    if (resource) appendMessage({ sender: 'sales', kind: 'audio', content, ...resource })
+    setActiveVoiceId(null)
   }
 
-  const handleCopy = async (message: ChatMessage) => {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error()
-      await navigator.clipboard.writeText(message.content)
-      setCopiedId(message.id)
-      window.setTimeout(() => setCopiedId(null), 1_800)
-    } catch {
-      chat.clearError()
-      window.alert('复制失败，请手动选择文字复制。')
-    }
+  const reset = () => {
+    replies.reset()
+    voice.reset()
+    setActiveVoiceId(null)
+    setRecorderKey((current) => current + 1)
+    setMessages(createDemoConversation())
   }
-
-  const visibleError = chat.error?.message ?? recognition.error
 
   return (
-    <div className="app-shell">
-      <Header
-        autoSpeak={speech.enabled}
-        speechSupported={speech.supported}
-        voices={speech.voices}
-        speechSettings={speech.settings}
-        onToggleSpeak={speech.toggle}
-        onVoiceChange={speech.setVoiceURI}
-        onRateChange={speech.setRate}
-        onVolumeChange={speech.setVolume}
-        onPitchChange={speech.setPitch}
-        onResetSpeechSettings={speech.resetSettings}
-        onNewChat={handleNewChat}
-      />
-      <main className={`chat-main ${chat.messages.length ? 'has-messages' : ''}`}>
-        {chat.messages.length === 0 ? (
-          <EmptyState recognitionSupported={recognition.isSupported} />
-        ) : (
-          <MessageList ref={messagesRef} messages={chat.messages} copiedId={copiedId} onCopy={handleCopy} />
-        )}
-        <Composer
-          value={draft}
-          isGenerating={chat.isGenerating}
-          isListening={recognition.isListening}
-          recognitionSupported={recognition.isSupported}
-          error={visibleError}
-          onChange={setDraft}
-          onSend={handleSend}
-          onStop={chat.stop}
-          onToggleListening={recognition.isListening ? recognition.stopListening : recognition.startListening}
-          onDismissError={() => {
-            chat.clearError()
-            recognition.clearError()
-          }}
+    <div className="workspace-shell">
+      <WorkspaceHeader onReset={reset} />
+      <main className="workspace-main">
+        <ConversationPanel
+          messages={messages}
+          selectedMessageId={replies.selectedMessageId}
+          onSelect={replies.selectMessage}
+          onAddCustomerMessage={(content) => appendMessage({ sender: 'customer', kind: 'text', content })}
+        />
+        <ReplySidebar
+          selectedContent={selectedMessage?.content ?? null}
+          candidates={replies.candidates}
+          isGenerating={replies.isGenerating}
+          voiceGenerating={voice.isGenerating}
+          error={replies.error ?? voice.error}
+          onGenerate={replies.generate}
+          onStop={replies.stop}
+          onSendText={(content) => appendMessage({ sender: 'sales', kind: 'text', content })}
+          onSendVoice={sendVoice}
+          activeVoiceId={activeVoiceId}
+          recorderKey={recorderKey}
         />
       </main>
-      <footer>AI 的回答可能有误，请注意核实重要信息</footer>
+      <footer>内部演示工作台 · 请勿输入真实顾客敏感信息</footer>
     </div>
   )
 }
