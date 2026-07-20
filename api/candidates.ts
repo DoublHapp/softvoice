@@ -9,9 +9,11 @@ const SYSTEM_PROMPT = '你是连锁药店的私域销售回复助手。根据截
 function getEnvironment(): { apiKey: string; baseUrl: string; model: string } | undefined {
   const apiKey = process.env.OPENAI_API_KEY?.trim()
   const model = process.env.OPENAI_MODEL?.trim()
-  const baseUrl = process.env.OPENAI_BASE_URL?.trim() || DEFAULT_BASE_URL
+  const configuredBaseUrl = process.env.OPENAI_BASE_URL?.trim() || DEFAULT_BASE_URL
   if (!apiKey || !model) return undefined
-  return { apiKey, baseUrl: baseUrl.replace(/\/+$/, ''), model }
+  const url = new URL(configuredBaseUrl)
+  if (url.pathname === '/' || url.pathname === '') url.pathname = '/v1'
+  return { apiKey, baseUrl: url.toString().replace(/\/+$/, ''), model }
 }
 
 interface CandidateReply {
@@ -98,7 +100,8 @@ export async function handleCandidatesRequest(
   if (!upstream.ok) return errorResponse(502, 'UPSTREAM_ERROR', 'AI 服务返回异常')
 
   try {
-    const candidates = readCandidates(await upstream.json())
+    const upstreamBody = await upstream.json()
+    const candidates = readCandidates(upstreamBody)
     if (!candidates) return errorResponse(502, 'UPSTREAM_ERROR', 'AI 服务返回异常')
     return Response.json({ candidates }, { headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
   } catch {

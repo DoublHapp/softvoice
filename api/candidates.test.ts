@@ -51,8 +51,27 @@ describe('candidate replies api', () => {
         signal: expect.any(AbortSignal),
       }),
     )
-    const body = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string)
+    const upstreamCall = fetchMock.mock.calls.find(([url]) => url === 'https://api.openai.com/v1/chat/completions')
+    const body = JSON.parse(upstreamCall?.[1]?.body as string)
     expect(body).toMatchObject({ model: 'test-model', stream: false, max_tokens: 768 })
+  })
+
+  it('为只包含域名的兼容服务地址补充 v1 路径', async () => {
+    process.env.OPENAI_API_KEY = 'test-key'
+    process.env.OPENAI_MODEL = 'test-model'
+    process.env.OPENAI_BASE_URL = 'http://www.1314mc.net:1314/'
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({
+      choices: [{ message: { content: '{"candidates":[{"tone":"简洁关怀","content":"回复一"},{"tone":"耐心解释","content":"回复二"},{"tone":"自然跟进","content":"回复三"}]}' } }],
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await request({ messages: [{ sender: 'customer', content: '您好' }] })
+
+    expect(response.status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://www.1314mc.net:1314/v1/chat/completions',
+      expect.objectContaining({ method: 'POST' }),
+    )
   })
 
   it('拒绝上游返回的无效候选结构', async () => {
