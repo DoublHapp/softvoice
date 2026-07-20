@@ -1,0 +1,4 @@
+export const MAX_MESSAGE_LENGTH = 4_000
+export const MAX_TOTAL_LENGTH = 20_000
+export const MAX_CONTEXT_TURNS = 10
+export const MAX_REQUEST_MESSAGES = MAX_CONTEXT_TURNS * 2 + 1
