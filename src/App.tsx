@@ -10,6 +10,7 @@ import type { ConversationMessage } from './types/workspace'
 export default function App() {
   const [messages, setMessages] = useState(createDemoConversation)
   const [activeVoiceId, setActiveVoiceId] = useState<string | null>(null)
+  const [isManualVoiceGenerating, setIsManualVoiceGenerating] = useState(false)
   const [recorderKey, setRecorderKey] = useState(0)
   const replies = useReplyCandidates(messages)
   const voice = useVoiceMessage()
@@ -23,17 +24,21 @@ export default function App() {
     }])
   }
 
-  const sendVoice = async (content: string, candidateId: string) => {
-    setActiveVoiceId(candidateId)
+  const sendVoice = async (content: string, candidateId?: string) => {
+    if (candidateId) setActiveVoiceId(candidateId)
+    else setIsManualVoiceGenerating(true)
     const resource = await voice.generate(content)
     if (resource) appendMessage({ sender: 'sales', kind: 'audio', content, ...resource })
-    setActiveVoiceId(null)
+    if (candidateId) setActiveVoiceId(null)
+    else setIsManualVoiceGenerating(false)
+    return Boolean(resource)
   }
 
   const reset = () => {
     replies.reset()
     voice.reset()
     setActiveVoiceId(null)
+    setIsManualVoiceGenerating(false)
     setRecorderKey((current) => current + 1)
     setMessages(createDemoConversation())
   }
@@ -47,6 +52,10 @@ export default function App() {
           selectedMessageId={replies.selectedMessageId}
           onSelect={replies.selectMessage}
           onAddCustomerMessage={(content) => appendMessage({ sender: 'customer', kind: 'text', content })}
+          onAddSalesMessage={(content) => appendMessage({ sender: 'sales', kind: 'text', content })}
+          onSendSalesVoice={sendVoice}
+          isSalesVoiceGenerating={isManualVoiceGenerating}
+          salesVoiceError={voice.error?.message ?? null}
         />
         <ReplySidebar
           selectedContent={selectedMessage?.content ?? null}

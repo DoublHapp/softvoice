@@ -1,5 +1,5 @@
-import { Download, Plus, UserRound } from 'lucide-react'
-import { useState } from 'react'
+import { Download, LoaderCircle, Plus, Send, UserRound, Volume2 } from 'lucide-react'
+import { useState, type KeyboardEvent } from 'react'
 import { demoCustomer } from '../data/demoConversation'
 import type { ConversationMessage } from '../types/workspace'
 
@@ -8,14 +8,41 @@ interface ConversationPanelProps {
   selectedMessageId: string | null
   onSelect: (id: string) => void
   onAddCustomerMessage: (content: string) => void
+  onAddSalesMessage: (content: string) => void
+  onSendSalesVoice: (content: string) => Promise<boolean>
+  isSalesVoiceGenerating: boolean
+  salesVoiceError: string | null
 }
 
-export function ConversationPanel({ messages, selectedMessageId, onSelect, onAddCustomerMessage }: ConversationPanelProps) {
-  const [draft, setDraft] = useState('')
-  const submit = () => {
-    if (!draft.trim()) return
-    onAddCustomerMessage(draft.trim())
-    setDraft('')
+export function ConversationPanel({ messages, selectedMessageId, onSelect, onAddCustomerMessage, onAddSalesMessage, onSendSalesVoice, isSalesVoiceGenerating, salesVoiceError }: ConversationPanelProps) {
+  const [customerDraft, setCustomerDraft] = useState('')
+  const [salesDraft, setSalesDraft] = useState('')
+  const [activeComposer, setActiveComposer] = useState<'customer' | 'sales'>('customer')
+
+  const submitCustomer = () => {
+    const content = customerDraft.trim()
+    if (!content) return
+    onAddCustomerMessage(content)
+    setCustomerDraft('')
+  }
+
+  const submitSalesText = () => {
+    const content = salesDraft.trim()
+    if (!content || isSalesVoiceGenerating) return
+    onAddSalesMessage(content)
+    setSalesDraft('')
+  }
+
+  const submitSalesVoice = async () => {
+    const content = salesDraft.trim()
+    if (!content || isSalesVoiceGenerating) return
+    if (await onSendSalesVoice(content)) setSalesDraft('')
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>, submit: () => void) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    submit()
   }
 
   return (
@@ -49,9 +76,24 @@ export function ConversationPanel({ messages, selectedMessageId, onSelect, onAdd
           </div>
         ))}
       </div>
-      <div className="customer-composer">
-        <label htmlFor="customer-message">新增模拟顾客消息</label>
-        <div><textarea id="customer-message" aria-label="新增顾客消息" value={draft} maxLength={1000} placeholder="输入顾客刚刚发来的消息…" onChange={(event) => setDraft(event.target.value)} /><button type="button" disabled={!draft.trim()} onClick={submit}><Plus size={16} />加入会话</button></div>
+      <div className="composer-role-switch" aria-label="消息输入角色">
+        <button type="button" aria-pressed={activeComposer === 'customer'} onClick={() => setActiveComposer('customer')}>客户输入</button>
+        <button type="button" aria-pressed={activeComposer === 'sales'} onClick={() => setActiveComposer('sales')}>销售输入</button>
+      </div>
+      <div className="dual-composer">
+        <section className={`composer-card customer-composer-card ${activeComposer === 'customer' ? 'is-active' : ''}`}>
+          <div className="composer-card-heading"><span>客户消息</span><small>加入左侧客户会话</small></div>
+          <label htmlFor="customer-message">客户消息</label>
+          <textarea id="customer-message" aria-label="客户消息" value={customerDraft} maxLength={1000} placeholder="输入客户刚刚发来的消息…" onChange={(event) => setCustomerDraft(event.target.value)} onKeyDown={(event) => handleKeyDown(event, submitCustomer)} />
+          <div className="composer-actions"><span>{customerDraft.length}/1000</span><button type="button" disabled={!customerDraft.trim()} onClick={submitCustomer}><Plus size={15} />加入会话</button></div>
+        </section>
+        <section className={`composer-card sales-composer-card ${activeComposer === 'sales' ? 'is-active' : ''}`}>
+          <div className="composer-card-heading"><span>销售回复</span><small>直接发送到右侧</small></div>
+          <label htmlFor="sales-message">销售回复</label>
+          <textarea id="sales-message" aria-label="销售回复" value={salesDraft} maxLength={500} disabled={isSalesVoiceGenerating} placeholder="输入你想直接回复客户的内容…" onChange={(event) => setSalesDraft(event.target.value)} onKeyDown={(event) => handleKeyDown(event, submitSalesText)} />
+          {salesVoiceError && <p className="composer-error" role="alert">{salesVoiceError}</p>}
+          <div className="composer-actions"><span>{salesDraft.length}/500</span><div><button type="button" disabled={!salesDraft.trim() || isSalesVoiceGenerating} onClick={submitSalesText}><Send size={14} />发送文字</button><button type="button" className="voice-send-button" disabled={!salesDraft.trim() || isSalesVoiceGenerating} onClick={submitSalesVoice}>{isSalesVoiceGenerating ? <LoaderCircle className="is-spinning" size={14} /> : <Volume2 size={14} />}{isSalesVoiceGenerating ? '正在生成语音' : '语音发送'}</button></div></div>
+        </section>
       </div>
     </section>
   )
